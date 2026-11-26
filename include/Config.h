@@ -21,11 +21,11 @@ static const bool wifi_config_enabled = WIFI_CONFIG_ENABLED;
 /* ========================================================================= */
 
 // 2-Zone Variable Steering PID control coefficients
-#define DEFAULT_STEERING_KP_STRAIGHT        1.5
+#define DEFAULT_STEERING_KP_STRAIGHT        2.0
 #define DEFAULT_STEERING_KD_STRAIGHT       10.0
 
-#define DEFAULT_STEERING_KP_CURVE           2.4
-#define DEFAULT_STEERING_KD_CURVE           4.0
+#define DEFAULT_STEERING_KP_CURVE           2.5
+#define DEFAULT_STEERING_KD_CURVE           5.0
 
 // Dual Steering Error Deadbands (deg)
 #define DEFAULT_STEERING_DEADBAND_STRAIGHT  2.5   // Wide: stops straight-line servo chatter
@@ -33,7 +33,7 @@ static const bool wifi_config_enabled = WIFI_CONFIG_ENABLED;
 
 // Curve hysteresis thresholds
 #define DEFAULT_CURVE_ENTER_ANGLE_DEG      25.0
-#define DEFAULT_CURVE_EXIT_ANGLE_DEG       16.0   // good values = 10
+#define DEFAULT_CURVE_EXIT_ANGLE_DEG       17.0   // good values = 10
 #define DEFAULT_CURVE_EXIT_FRAMES           2.0   // Consecutive frames below EXIT threshold
 
 // Camera perspective convergence offset (deg)
@@ -44,7 +44,7 @@ static const bool wifi_config_enabled = WIFI_CONFIG_ENABLED;
 #define DEFAULT_STEERING_LIMIT_LEFT       -65.0
 
 // Steering angle calibration offset (deg)
-#define DEFAULT_STEERING_OFFSET            15.0
+#define DEFAULT_STEERING_OFFSET            0
 
 // Base wheel speeds (%)
 #define DEFAULT_SPEED_RIGHT               100.0
@@ -52,21 +52,21 @@ static const bool wifi_config_enabled = WIFI_CONFIG_ENABLED;
 
 // Corner braking: how much BOTH wheels slow down in curves
 // Higher = more overall speed reduction in turns
-#define DEFAULT_CORNER_BRAKE_COEFF          1.0
+#define DEFAULT_CORNER_BRAKE_COEFF          1.7
 
 // Differential drive: how much EXTRA the inner wheel brakes vs the outer
 // Formula: outer = SPEED - |angle|*CORNER_BRAKE + |angle|*DIFF
 //          inner = SPEED - |angle|*CORNER_BRAKE - |angle|*DIFF
-#define DEFAULT_DIFF_SPEED_COEFF            0.4
+#define DEFAULT_DIFF_SPEED_COEFF            0.2
 
 // Consecutive curves & hairpin protection:
 // - If a new curve is entered within CONSECUTIVE_CURVE_TIME_MS (ms) after exiting a valid curve
 //   (one that lasted at least MIN_CURVE_DURATION_MS), or if curve direction reverses (S-curve),
 //   or if a single curve exceeds MAX_SINGLE_CURVE_TIME_MS (180-deg hairpin), bypass differential
 //   and set both motors to CONSECUTIVE_CURVE_SPEED (%).
-#define DEFAULT_CONSECUTIVE_CURVE_TIME_MS   500.0
+#define DEFAULT_CONSECUTIVE_CURVE_TIME_MS   75.0
 #define DEFAULT_CONSECUTIVE_CURVE_SPEED     70.0
-#define DEFAULT_MIN_CURVE_DURATION_MS       100.0
+#define DEFAULT_MIN_CURVE_DURATION_MS       50.0
 #define DEFAULT_MAX_SINGLE_CURVE_TIME_MS    450.0
 
 // Minimum slope (|dy/dx|) for a vector to be classified as vertical
@@ -79,6 +79,10 @@ static const bool wifi_config_enabled = WIFI_CONFIG_ENABLED;
 
 // Maximum consecutive frames with no detected track lines before stopping motors
 #define DEFAULT_NO_LINE_MAX_LOST_FRAMES     10.0
+
+// [SOFT-START DISABLED] Motor launch soft-start ramp: scales wheel speeds from 30% -> 100% over 500 ms on start
+// [SOFT-START DISABLED] #define SOFT_START_DURATION_MS              500U
+// [SOFT-START DISABLED] #define SOFT_START_INITIAL_SCALE            0.30
 
 /* ========================================================================= */
 /* Runtime Aliases — all existing code uses these names unchanged.           */

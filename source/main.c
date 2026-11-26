@@ -112,7 +112,10 @@ int main(void)
 
     pixy_t cam1;
     pixy_init(&cam1, LPI2C2, 0x54U, &LP_FLEXCOMM2_RX_Handle, &LP_FLEXCOMM2_TX_Handle);
-    pixy_set_led(&cam1, 0, 255, 0); // Green LED indicates active mode
+    /* Wait for Pixy boot, flash Red->Blue->Green (visual proof LED works), leave solid green.
+     * Solid green = healthy; any other color = latched camera fault (see pixy_diag_update). */
+    (void)pixy_init_led_with_selftest(&cam1, 2500U);
+    pixy_diag_reset(&cam1, g_systick_ms);
 
 #if WIFI_CONFIG_ENABLED
     /* Initialize WiFi UART (LP_FLEXCOMM7) — enables RX interrupt and ring buffer */
@@ -120,9 +123,11 @@ int main(void)
 
     /* WiFi mode: respect engine-enabled state from ESP32 (starts stopped) */
     int16_t initial_speed = g_engine_enabled ? SPEED_LEFT : 0;
+    // [SOFT-START DISABLED] int16_t initial_speed = g_engine_enabled ? (int16_t)((double)SPEED_LEFT * SOFT_START_INITIAL_SCALE) : 0;
 #else
     /* Standalone mode: auto-start immediately on power-on */
     int16_t initial_speed = 100;
+    // [SOFT-START DISABLED] int16_t initial_speed = (int16_t)(100.0 * SOFT_START_INITIAL_SCALE);
 #endif
     HbridgeSpeed(&g_hbridge, initial_speed, initial_speed);
     Steer(0 + STEERING_OFFSET);
@@ -139,6 +144,8 @@ int main(void)
     uint32_t curve_enter_time_ms    = 0U;    // Timestamp (g_systick_ms) when current curve started
     uint32_t last_curve_exit_time_ms = 0U;   // Timestamp (g_systick_ms) when last valid curve exited
     int8_t   curve_sign             = 0;     // +1 for right/positive curve_angle, -1 for left/negative
+    // [SOFT-START DISABLED] bool     motors_were_active     = false; // Tracks stopped -> running transition for launch soft-start
+    // [SOFT-START DISABLED] uint32_t motor_start_time_ms    = 0U;    // Timestamp (g_systick_ms) when motors transitioned to active
 
     while (1)
     {
@@ -148,12 +155,17 @@ int main(void)
         /* If user pressed RUN/STOP, unlatch motors when engine is armed */
         if (g_engine_state_changed) {
             g_engine_state_changed = false;
+            // [SOFT-START DISABLED] motors_were_active     = false;
             if (g_engine_enabled) {
                 motors_stopped       = false;
                 no_line_lost_frames  = 0;
                 has_exited_curve     = false;
                 is_consecutive_curve = false;
                 curve_sign           = 0;
+
+                /* New run: clear any latched camera fault and restore green LED */
+                pixy_diag_reset(&cam1, g_systick_ms);
+                (void)pixy_set_led(&cam1, 0, 255, 0);
             }
         }
 #endif
@@ -214,8 +226,9 @@ int main(void)
             bool lines_detected = (det.valid_vectors > 0 && (det.left_line_present || det.right_line_present));
 
             if (lines_detected) {
-                no_line_lost_frames   = 0;
-                motors_stopped        = false;
+                /* Lines seen: reset lost-frame counter and (re)enable motors if engine is ON */
+                no_line_lost_frames = 0;
+                motors_stopped      = false;
 
                 bool was_in_curve = is_in_curve;
 
@@ -269,7 +282,7 @@ int main(void)
                 last_steering_angle = steer_angle;
             }
             else {
-                /* Case: No track lines detected -> check if lost frames exceeded threshold */
+                /* No track lines detected -> stop motors once NO_LINE_MAX_LOST_FRAMES consecutive frames are lost */
 #if WIFI_CONFIG_ENABLED
                 if (g_engine_enabled) {
                     no_line_lost_frames++;
@@ -309,8 +322,14 @@ int main(void)
             if (motors_stopped) {
 #endif
                 /* When no track lines are detected or engine is disabled, stop the motors */
+                // [SOFT-START DISABLED] motors_were_active = false;
                 HbridgeSpeed(&g_hbridge, 0, 0);
             } else {
+                // [SOFT-START DISABLED] if (!motors_were_active) {
+                // [SOFT-START DISABLED]     motors_were_active  = true;
+                // [SOFT-START DISABLED]     motor_start_time_ms = g_systick_ms;
+                // [SOFT-START DISABLED] }
+
                 int16_t current_speed_left, current_speed_right;
 
                 if (is_in_curve) {
@@ -343,6 +362,15 @@ int main(void)
                     current_speed_left  = SPEED_LEFT;
                     current_speed_right = SPEED_RIGHT;
                 }
+
+                // [SOFT-START DISABLED] /* Launch soft-start ramp: linearly scale 30% -> 100% over SOFT_START_DURATION_MS */
+                // [SOFT-START DISABLED] uint32_t elapsed_start_ms = g_systick_ms - motor_start_time_ms;
+                // [SOFT-START DISABLED] if (elapsed_start_ms < SOFT_START_DURATION_MS) {
+                // [SOFT-START DISABLED]     double ramp_scale = SOFT_START_INITIAL_SCALE +
+                // [SOFT-START DISABLED]         (1.0 - SOFT_START_INITIAL_SCALE) * ((double)elapsed_start_ms / (double)SOFT_START_DURATION_MS);
+                // [SOFT-START DISABLED]     current_speed_left  = (int16_t)((double)current_speed_left  * ramp_scale);
+                // [SOFT-START DISABLED]     current_speed_right = (int16_t)((double)current_speed_right * ramp_scale);
+                // [SOFT-START DISABLED] }
 
                 HbridgeSpeed(&g_hbridge, current_speed_left, current_speed_right);
             }
@@ -398,6 +426,7 @@ int main(void)
                 no_line_lost_frames++;
                 if (no_line_lost_frames >= NO_LINE_MAX_LOST_FRAMES) {
                     motors_stopped       = true;
+                    // [SOFT-START DISABLED] motors_were_active   = false;
                     has_exited_curve     = false;
                     is_consecutive_curve = false;
                     curve_sign           = 0;
@@ -408,6 +437,7 @@ int main(void)
             no_line_lost_frames++;
             if (no_line_lost_frames >= NO_LINE_MAX_LOST_FRAMES) {
                 motors_stopped       = true;
+                // [SOFT-START DISABLED] motors_were_active   = false;
                 has_exited_curve     = false;
                 is_consecutive_curve = false;
                 curve_sign           = 0;
@@ -415,6 +445,17 @@ int main(void)
             }
 #endif
             SDK_DelayAtLeastUs(16000U, SystemCoreClock);
+        }
+
+        /* Non-intrusive camera-freeze monitor (runs after steering/motors were updated) */
+        {
+#if WIFI_CONFIG_ENABLED
+            bool monitoring_active = g_engine_enabled;
+#else
+            bool monitoring_active = true;
+#endif
+            bool in_turn = (is_in_curve || (fabs(last_steering_angle) >= 15.0));
+            pixy_diag_update(&cam1, g_systick_ms, monitoring_active, in_turn, num_vectors);
         }
     }
 }
