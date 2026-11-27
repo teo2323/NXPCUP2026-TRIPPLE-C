@@ -60,6 +60,10 @@ volatile double g_speed_right               = 100.0;
 volatile double g_speed_left                = 100.0;
 volatile double g_corner_brake_coeff        = 1.7;
 volatile double g_diff_speed_coeff          = 0.38;
+volatile double g_consecutive_curve_time_ms = 500.0;
+volatile double g_consecutive_curve_speed   = 70.0;
+volatile double g_min_curve_duration_ms     = 100.0;
+volatile double g_max_single_curve_time_ms  = 450.0;
 
 // Detection thresholds & decay
 volatile double g_vertical_min_slope        = 0.375;
@@ -99,6 +103,10 @@ static const config_param_entry_t g_config_param_table[] = {
     {"SPEED_LEFT",                &g_speed_left,                     0.0,  100.0,  100.0  },
     {"CORNER_BRAKE_COEFF",        &g_corner_brake_coeff,             0.0,    5.0,    1.7  },
     {"DIFF_SPEED_COEFF",          &g_diff_speed_coeff,               0.0,    2.0,    0.38 },
+    {"CONSECUTIVE_CURVE_TIME_MS", &g_consecutive_curve_time_ms,      0.0, 3000.0,  500.0  },
+    {"CONSECUTIVE_CURVE_SPEED",   &g_consecutive_curve_speed,        0.0,  100.0,   70.0  },
+    {"MIN_CURVE_DURATION_MS",     &g_min_curve_duration_ms,          0.0, 1000.0,  100.0  },
+    {"MAX_SINGLE_CURVE_TIME_MS",  &g_max_single_curve_time_ms,     100.0, 5000.0,  450.0  },
     {"VERTICAL_MIN_SLOPE",        &g_vertical_min_slope,             0.1,    3.0,    0.375},
     {"DECAY_FACTOR",              &g_decay_factor,                   0.0,    1.0,    0.5  },
     {"NO_LINE_MAX_LOST_FRAMES",   &g_no_line_max_lost_frames,        1.0,   30.0,    5.0  },
@@ -270,13 +278,13 @@ void Wifi_ParseCommand(const char *cmd)
         char resp[32];
         snprintf(resp, sizeof(resp), "PONG=%d\r\n", (int)val);
         Wifi_SendString(resp);
-        PRINTF("[FRDM-UART] Replied PONG=%d to ESP32\r\n", (int)val);
+        // PRINTF("[FRDM-UART] Replied PONG=%d to ESP32\r\n", (int)val);
         return;
     }
     else if (strcmp(key, "PONG") == 0)
     {
         g_wifi_last_pong_seq = (uint32_t)val;
-        PRINTF("[FRDM-UART] RX PONG=%d from ESP32 (Round-trip OK!)\r\n", (int)val);
+        // PRINTF("[FRDM-UART] RX PONG=%d from ESP32 (Round-trip OK!)\r\n", (int)val);
         return;
     }
 
@@ -290,7 +298,7 @@ void Wifi_ParseCommand(const char *cmd)
         HbridgeSpeed(&g_hbridge, 0, 0);
         Steer(0.0 + (double)STEERING_OFFSET);
         Wifi_SendString("ACK:EMERGENCY_STOP=1\r\n");
-        PRINTF("\r\n[FRDM-UART] >>> EMERGENCY STOP ACTIVATED! Motors halted, steering centered <<<\r\n\r\n");
+        // PRINTF("\r\n[FRDM-UART] >>> EMERGENCY STOP ACTIVATED! Motors halted, steering centered <<<\r\n\r\n");
         return;
     }
     else if (strcmp(key, "ENGINE_ENABLED") == 0)
@@ -304,7 +312,7 @@ void Wifi_ParseCommand(const char *cmd)
         char ack[64];
         snprintf(ack, sizeof(ack), "ACK:ENGINE_ENABLED=%d\r\n", g_engine_enabled ? 1 : 0);
         Wifi_SendString(ack);
-        PRINTF("[FRDM-UART] Engine state changed: %s\r\n", g_engine_enabled ? "RUNNING" : "STOPPED");
+        // PRINTF("[FRDM-UART] Engine state changed: %s\r\n", g_engine_enabled ? "RUNNING" : "STOPPED");
         return;
     }
 
@@ -326,10 +334,10 @@ void Wifi_ParseCommand(const char *cmd)
             snprintf(ack, sizeof(ack), "ACK:%s=%.4f\r\n", g_config_param_table[i].name, clamped);
             Wifi_SendString(ack);
 
-            PRINTF("[FRDM-UART] Parameter updated: %s = %.4f (range [%.2f, %.2f])\r\n",
-                   g_config_param_table[i].name, clamped,
-                   g_config_param_table[i].min_val,
-                   g_config_param_table[i].max_val);
+            // PRINTF("[FRDM-UART] Parameter updated: %s = %.4f (range [%.2f, %.2f])\r\n",
+            //        g_config_param_table[i].name, clamped,
+            //        g_config_param_table[i].min_val,
+            //        g_config_param_table[i].max_val);
             found = true;
             break;
         }
@@ -337,7 +345,7 @@ void Wifi_ParseCommand(const char *cmd)
 
     if (!found)
     {
-        PRINTF("[FRDM-UART] Warning: Unrecognized parameter key: \"%s\"\r\n", key);
+        // PRINTF("[FRDM-UART] Warning: Unrecognized parameter key: \"%s\"\r\n", key);
         char err[64];
         snprintf(err, sizeof(err), "ERR:UNKNOWN_PARAM=%s\r\n", key);
         Wifi_SendString(err);
@@ -368,8 +376,8 @@ void Wifi_Process_Rx(void)
                 strncpy(g_wifi_last_rx_cmd, packetBuffer, sizeof(g_wifi_last_rx_cmd) - 1U);
                 g_wifi_last_rx_cmd[sizeof(g_wifi_last_rx_cmd) - 1U] = '\0';
 
-                PRINTF("[FRDM-UART] RX Packet #%lu: \"%s\"\r\n",
-                       (unsigned long)g_wifi_rx_packet_count, packetBuffer);
+                // PRINTF("[FRDM-UART] RX Packet #%lu: \"%s\"\r\n",
+                //        (unsigned long)g_wifi_rx_packet_count, packetBuffer);
 
                 Wifi_ParseCommand(packetBuffer);
 

@@ -288,7 +288,7 @@ static void detection_calculate_dual_line_steering(const line_track_t *left,
     }
     else if (has_left && !has_right) {
         /* CASE 3: Right line MISSING -> virtual center = left_x + half_track_width */
-        result->track_center_x = left->bottom_x + half_track_width;
+        result->track_center_x = left->bottom_x + half_track_width; //lab track: half_track_width ; NXP track: 27.5
         result->center_offset  = result->track_center_x - PIXY_FRAME_CENTER_X;
         result->track_width    = 2.0 * half_track_width;
         result->avg_slope      = left->inverse_slope;
